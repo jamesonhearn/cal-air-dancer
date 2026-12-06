@@ -3,333 +3,378 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Air Dancer — CS184/284A Final Project Proposal</title>
+<title>Simulating Air Dancers · CS 184/284A Final Report</title>
+<meta name="description" content="A fabric air dancer simulated with a 1D air network coupled inside the C-IPC contact solver.">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, svg: { fontCache: 'global' } };</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
 <style>
   :root {
-  --ink: #242d36;
-  --ink-2: #505d68;
-  --ink-3: #687783;
-
-  --paper: #f7f6f4;
-  --card: #ffffff;
-  --rule: #d8e0e5;
-
-  /* Fired orange — primary emphasis */
-  --accent: #bd4817;
-  --accent-soft: #ffede3;
-
-  /* Steel blue — comparisons and supporting information */
-  --sky: #456a83;
-  --sky-soft: #e7f0f5;
-
-  /* Bronze — secondary emphasis */
-  --sun: #896322;
-  --sun-soft: #f5eddf;
-
-  /* Muted plum — replaces green */
-  --good: #79566d;
-  --good-soft: #f2e9ef;
-    --r: 12px; --maxw: 860px;
+    --ink: #242d36; --ink-2: #505d68; --ink-3: #687783;
+    --paper: #f7f6f4; --card: #ffffff; --rule: #d8e0e5;
+    --accent: #bd4817; --accent-soft: #ffede3;
+    --sky: #456a83; --sky-soft: #e7f0f5;
+    --sun: #896322; --sun-soft: #f5eddf;
+    --good: #79566d; --good-soft: #f2e9ef;
+    --night: #0d1117;
+    --r: 12px; --maxw: 900px;
     --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.6 var(--font); -webkit-font-smoothing: antialiased; }
-  a { color: var(--sky); text-decoration: none; border-bottom: 1px solid rgba(47,116,181,.25); }
+  a { color: var(--sky); text-decoration: none; border-bottom: 1px solid rgba(69,106,131,.3); }
   a:hover { border-bottom-color: var(--sky); }
 
-  header { background: radial-gradient(900px 340px at 90% -20%, rgba(242,177,52,.25), transparent 60%), radial-gradient(700px 300px at 0% 0%, rgba(228,87,46,.15), transparent 60%), #fff; border-bottom: 1px solid var(--rule); }
-  .head { max-width: var(--maxw); margin: 0 auto; padding: 44px 24px 30px; display: grid; grid-template-columns: 1fr 120px; gap: 24px; align-items: center; }
-  .eyebrow { font-size: 12.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); font-weight: 700; margin: 0 0 8px; }
-  h1 { font-size: clamp(32px, 5vw, 46px); line-height: 1.05; margin: 0 0 6px; letter-spacing: -.02em; }
-  .subtitle { font-size: 20px; color: var(--ink-2); margin: 0; font-weight: 500; }
-  .head svg { width: 120px; height: 160px; }
+  /* ---------- hero: full-bleed car-lot clip ---------- */
+  .hero { position: relative; min-height: min(78vh, 640px); display: flex; align-items: flex-end; overflow: hidden; background: var(--night); color: #fff; }
+  .hero video, .hero .poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .hero .poster { display: none; }
+  .hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(13,17,23,.05) 30%, rgba(13,17,23,.55) 62%, rgba(13,17,23,.92) 100%); }
+  .hero-inner { position: relative; z-index: 1; width: 100%; max-width: var(--maxw); margin: 0 auto; padding: 0 24px 40px; }
+  .eyebrow { font-size: 12.5px; letter-spacing: .1em; text-transform: uppercase; color: #ffb48f; font-weight: 700; margin: 0 0 8px; }
+  h1 { font-size: clamp(36px, 6.2vw, 64px); line-height: 1.02; margin: 0 0 10px; letter-spacing: -.025em; text-shadow: 0 2px 24px rgba(0,0,0,.35); }
+  .subtitle { font-size: clamp(17px, 2.2vw, 21px); color: rgba(255,255,255,.86); margin: 0; font-weight: 500; }
+  .authors { font-size: 14.5px; color: rgba(255,255,255,.75); margin: 14px 0 0; }
+  .linkrow { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0 0; }
+  .btn { display: inline-block; font-size: 14px; font-weight: 600; padding: 8px 15px; border-radius: 8px; border: 1px solid rgba(255,255,255,.35); background: rgba(255,255,255,.08); color: #fff; backdrop-filter: blur(6px); }
+  .btn:hover { border-color: #fff; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); }
+  .btn.pending { opacity: .5; pointer-events: none; }
 
   main { max-width: var(--maxw); margin: 0 auto; padding: 0 24px 64px; }
-  section { padding-top: 38px; }
-  h2 { font-size: 24px; margin: 0 0 12px; padding-bottom: 8px; border-bottom: 2px solid var(--ink); letter-spacing: -.01em; }
-  h3 { font-size: 17px; margin: 24px 0 8px; }
+  section { padding-top: 44px; }
+  h2 { font-size: 25px; margin: 0 0 14px; padding-bottom: 8px; border-bottom: 2px solid var(--ink); letter-spacing: -.01em; }
+  h3 { font-size: 17.5px; margin: 26px 0 8px; }
   p { margin: 0 0 12px; }
   ul, ol { margin: 0 0 12px; padding-left: 22px; }
-  li { margin: 3px 0; }
+  li { margin: 4px 0; }
   .muted { color: var(--ink-3); }
   .small { font-size: 14px; }
-  .tag { display: inline-block; font-size: 10.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 1px 6px; border-radius: 5px; background: #eef0f4; color: var(--ink-3); vertical-align: 1px; margin-right: 3px; }
-
-  .note { border: 1px dashed var(--sun); background: var(--sun-soft); border-radius: 10px; padding: 12px 16px; font-size: 14px; color: #5d4a17; margin-top: 24px; }
 
   .summary { font-size: 17.5px; background: var(--card); border: 1px solid var(--rule); border-left: 4px solid var(--accent); border-radius: 10px; padding: 16px 18px; }
-  .team { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 14px; }
-  .member { background: var(--card); border: 1px solid var(--rule); border-radius: 10px; padding: 10px 12px; font-size: 14px; color: var(--ink-3); }
-  .member b { display: block; color: var(--ink); }
 
-  figure { margin: 18px 0; background: var(--card); border: 1px solid var(--rule); border-radius: var(--r); padding: 16px; }
-  figure svg { width: 100%; height: auto; display: block; }
-  figcaption { font-size: 13.5px; color: var(--ink-3); margin-top: 8px; }
-  figcaption b { color: var(--ink-2); }
+  /* key numbers strip */
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 16px 0 0; }
+  .stat { background: var(--card); border: 1px solid var(--rule); border-radius: 10px; padding: 12px 14px; }
+  .stat b { display: block; font-size: 24px; letter-spacing: -.02em; color: var(--accent); line-height: 1.1; }
+  .stat span { font-size: 13px; color: var(--ink-3); }
 
+  /* ---------- media cards ---------- */
+  .media { margin: 20px 0; background: var(--night); border-radius: 14px; overflow: hidden; box-shadow: 0 10px 30px rgba(13,17,23,.18); }
+  .media .frame { position: relative; }
+  .media video, .media img { display: block; width: 100%; height: auto; }
+  .media figcaption { background: #fff; color: var(--ink-3); font-size: 13.5px; padding: 10px 14px; border: 1px solid var(--rule); border-top: 0; border-radius: 0 0 14px 14px; }
+  .media figcaption b { color: var(--ink-2); }
+  .chip { position: absolute; top: 12px; font: 700 11px/1 var(--font); letter-spacing: .09em; text-transform: uppercase; color: #fff; background: rgba(13,17,23,.6); border: 1px solid rgba(255,255,255,.25); padding: 6px 9px; border-radius: 999px; backdrop-filter: blur(4px); }
+  .chip.l { left: 12px; } .chip.r { right: 12px; } .chip.c { left: 50%; transform: translateX(-50%); }
+  .chip.hot { background: rgba(189,72,23,.85); border-color: rgba(255,255,255,.35); }
+
+  .duo { display: grid; grid-template-columns: 1.15fr 1fr; gap: 18px; align-items: center; }
+  .duo .media { margin: 0; }
+
+  figure.plain { margin: 18px 0; background: var(--card); border: 1px solid var(--rule); border-radius: var(--r); padding: 14px; }
+  figure.plain img { width: 100%; height: auto; display: block; }
+  figure.plain figcaption { font-size: 13.5px; color: var(--ink-3); margin-top: 8px; }
+  figure.plain figcaption b { color: var(--ink-2); }
+  figure.plain.narrow { max-width: 600px; margin-left: auto; margin-right: auto; }
+
+  .eq { overflow-x: auto; margin: 6px 0 12px; }
   .callout { background: var(--accent-soft); border: 1px solid #f4c7b8; border-radius: 10px; padding: 12px 16px; margin: 14px 0; }
   .callout b { color: #9c3416; }
 
   .table-wrap { overflow-x: auto; border: 1px solid var(--rule); border-radius: var(--r); background: var(--card); margin: 12px 0 16px; }
   table { border-collapse: collapse; width: 100%; font-size: 14.5px; }
-  th, td { text-align: left; vertical-align: top; padding: 10px 13px; border-bottom: 1px solid var(--rule); }
+  th, td { text-align: left; vertical-align: top; padding: 9px 13px; border-bottom: 1px solid var(--rule); }
   thead th { background: #f4f2ed; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-2); }
   tbody tr:last-child td { border-bottom: 0; }
   td:first-child { font-weight: 600; }
+  tr.real td { background: var(--accent-soft); }
 
   .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
   .box { background: var(--card); border: 1px solid var(--rule); border-radius: var(--r); padding: 14px 16px; }
-  .box h3 { margin: 0 0 8px; display: flex; align-items: center; gap: 8px; font-size: 16px; }
+  .box h3 { margin: 0 0 8px; font-size: 16px; }
   .box ul { list-style: none; padding: 0; margin: 0; }
-  .box li { position: relative; padding: 6px 0 6px 22px; border-bottom: 1px dashed var(--rule); font-size: 14.5px; color: var(--ink-2); }
+  .box li { position: relative; padding: 6px 0 6px 18px; border-bottom: 1px dashed var(--rule); font-size: 14.5px; color: var(--ink-2); }
   .box li:last-child { border-bottom: 0; }
-  .box li b { color: var(--ink); }
-  .plan li::before { content: "-"; position: absolute; left: 0; color: var(--good); font-weight: 700; }
-  .hope li::before { content: "-"; position: absolute; left: 0; color: var(--sun); font-weight: 700; }
-  .plan { border-top: 4px solid var(--good); }
-  .hope { border-top: 4px solid var(--accent); }
+  .box li::before { content: "–"; position: absolute; left: 0; font-weight: 700; color: var(--accent); }
+  .box.lim { border-top: 4px solid var(--sky); } .box.lim li::before { color: var(--sky); }
+  .box.les { border-top: 4px solid var(--accent); }
 
-  .questions { counter-reset: q; list-style: none; padding: 0; }
-  .questions li { counter-increment: q; position: relative; padding: 8px 12px 8px 46px; margin: 0 0 8px; background: var(--card); border: 1px solid var(--rule); border-radius: 10px; font-size: 15px; }
-  .questions li::before { content: "Q" counter(q); position: absolute; left: 12px; top: 8px; font-family: var(--mono); font-weight: 700; color: var(--sky); font-size: 14px; }
-
-  .weeks { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 12px; }
-  .week { background: var(--card); border: 1px solid var(--rule); border-radius: var(--r); padding: 14px 16px; }
-  .week header { all: unset; display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
-  .week h3 { margin: 0; font-size: 16px; }
-  .week .dates { font-size: 13px; color: var(--ink-3); font-family: var(--mono); }
-  .week ul { padding-left: 18px; font-size: 14.5px; color: var(--ink-2); margin: 0; }
-  .week li b { color: var(--ink); }
-  .due { display: inline-block; margin-top: 8px; font-size: 12.5px; font-weight: 700; color: #fff; background: var(--accent); border-radius: 6px; padding: 2px 8px; }
-  .due.soft { background: #7b8394; }
+  .team { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .member { background: var(--card); border: 1px solid var(--rule); border-radius: 10px; padding: 12px 14px; font-size: 14.5px; color: var(--ink-2); }
+  .member b { display: block; color: var(--ink); margin-bottom: 2px; }
 
   .refs { font-size: 14px; color: var(--ink-2); }
   .refs li { margin: 6px 0; }
+  code { font-family: var(--mono); font-size: 13.5px; background: #eef0f4; padding: 0 4px; border-radius: 4px; }
 
   footer { border-top: 1px solid var(--rule); padding: 20px 24px 36px; text-align: center; font-size: 13px; color: var(--ink-3); }
 
-  @media (max-width: 720px) {
-    .head { grid-template-columns: 1fr; } .head svg { display: none; }
-    .cols, .weeks { grid-template-columns: 1fr; }
-    .team { grid-template-columns: 1fr 1fr; }
+  @media (max-width: 760px) {
+    .duo, .cols, .team { grid-template-columns: 1fr; }
+    .stats { grid-template-columns: 1fr 1fr; }
+    .hero { min-height: 520px; }
   }
+  @media (prefers-reduced-motion: reduce) { .hero video { display: none; } .hero .poster { display: block; } }
   @media print {
     body { background: #fff; font-size: 10.5pt; }
-    .note { display: none; }
-    header { background: none; }
-    .head { padding: 8px 0; }
+    .hero { min-height: 0; height: 3.2in; }
+    .hero video { display: none; } .hero .poster { display: block; }
+    .btn { border: 0; background: none; padding: 0 10px 0 0; color: #fff; backdrop-filter: none; }
+    .btn.pending { display: none; }
     main { padding: 0; max-width: none; }
-    section { padding-top: 14px; }
-    figure, .box, .week, .table-wrap, .questions li { break-inside: avoid; }
+    section { padding-top: 16px; }
+    .media, figure.plain, .box, .table-wrap, .stat { break-inside: avoid; box-shadow: none; }
     a { color: inherit; border: 0; }
+    .media, figure.plain { max-width: 4.6in; margin: 10px auto; }
+    figure.plain.narrow { max-width: 3.4in; }
+    .duo { grid-template-columns: 1fr 1fr; }
+    .noprint { display: none; }
+    .stats { grid-template-columns: repeat(4, 1fr); }
   }
 </style>
 </head>
 <body>
 
-<header>
-  <div class="head">
-    <div>
-      <p class="eyebrow">CS 184/284A · Fall 2026 · Final Project Proposal</p>
-      <h1>Air Dancer</h1>
-      <p class="subtitle">Simulating an inflatable tube man with airflow-driven cloth</p>
-    </div>
-    <svg viewBox="0 0 120 160" aria-hidden="true">
-      <rect x="40" y="138" width="40" height="18" rx="4" fill="#2b3245"/>
-      <path d="M59 138 C49 112, 46 92, 54 74 C60 60, 72 56, 76 40 C80 28, 74 18, 66 14" fill="none" stroke="#e4572e" stroke-width="18" stroke-linecap="round"/>
-      <path d="M45 70 C42 52, 30 76, 18 66" fill="none" stroke="#f2b134" stroke-width="7" stroke-linecap="round"/>
-      <path d="M64 70 C78 74, 90 66, 100 54" fill="none" stroke="#f2b134" stroke-width="7" stroke-linecap="round"/>
-      <circle cx="63" cy="17" r="2.2" fill="#1c2230"/><circle cx="70" cy="20" r="2.2" fill="#1c2230"/>
-    </svg>
+<header class="hero">
+  <video autoplay muted loop playsinline preload="auto" poster="media/hero_lot.jpg" aria-label="Simulated air dancers on a car lot">
+    <source src="media/hero_lot.mp4" type="video/mp4">
+  </video>
+  <img class="poster" src="media/hero_lot.jpg" alt="">
+  <div class="hero-inner">
+    <p class="eyebrow">CS 184/284A · Fall 2026 · Final Report</p>
+    <h1>Simulating Air Dancers</h1>
+    <p class="subtitle">Through-flow fabric tubes in barrier-based contact</p>
+    <p class="authors">Jameson Hearn · Arian Namazi · Gregoire Marie Emile Georges Serres · Weishu Zhang · UC Berkeley</p>
+    <p class="linkrow">
+      <!-- TODO: replace href="#" with the Google Drive links and remove "pending" from the class -->
+      <a class="btn primary pending" href="#">Video (coming soon)</a>
+      <a class="btn pending" href="#">Slides (coming soon)</a>
+      <a class="btn" href="https://jamesonhearn.github.io/cal-air-dancer/final.pdf">Paper (PDF)</a>
+      <a class="btn" href="https://jamesonhearn.github.io/cal-air-dancer/milestone">Milestone</a>
+      <a class="btn" href="https://jamesonhearn.github.io/cal-air-dancer/proposal">Proposal</a>
+    </p>
   </div>
 </header>
 
 <main>
-
-
-  <!-- ============ TITLE, SUMMARY, TEAM ============ -->
-  <section id="summary">
-    <h2>Summary and Team</h2>
-    <p class="summary">We will extend the HW4 cloth simulator into a fabric tube with a wrap-around seam, pinned base, and open top, supplied by a fan, to simulate an inflatable tube man. The flow resistance inside the tube will depend on the cloth's shape, so a kink can restrict airflow, change pressure support, and potentially produce collapse and recovery. We will test whether this airflow–cloth coupling is enough to produce the familiar "dance" under a steady fan setting.</p>
-    <div class="team">
-      <div class="member"><b>Jameson Hearn</b>3041729330</div>
-      <div class="member"><b>Arian Namazi</b>3043239709</div>
-      <div class="member"><b>Gregoire Marie Emile Georges Serres</b>3043246573</div>
-      <div class="member"><b>Weishu Zhang</b>3041752847</div>
+  <section id="abstract">
+    <h2>Abstract</h2>
+    <p class="summary">Air dancers move because air flows through them: a blower drives air up a fabric tube, which
+      leans, creases, partly collapses and snaps back upright. Closed-chamber inflatable models, which give each chamber
+      one pressure, cannot produce this. We couple a one-dimensional air network (bands of air joined by throats that
+      pinch when the fabric creases) to the C-IPC thin-shell contact solver, and put the network's cross-band pressure
+      response inside the contact solver's Newton step, so a crease raises the pressure behind it within the same step.
+      Against video of a real 5.5 ft dancer the simulation folds with the same rhythm; on a published flapping-tube
+      experiment it reproduces how the tube starts to move but goes unstable too early. An ablation shows the in-step
+      cross-band response is what lets the dancer fold at all.</p>
+    <div class="stats">
+      <div class="stat"><b>80</b><span>air bands: 60 torso + 10 per arm</span></div>
+      <div class="stat"><b>2.1 s</b><span>model fold interval (real dancer: 2.5 s)</span></div>
+      <div class="stat"><b>0.53 s</b><span>back to upright, model and real</span></div>
+      <div class="stat"><b>0</b><span>folds with the bands sealed</span></div>
     </div>
   </section>
 
-  <!-- ============ PROBLEM DESCRIPTION ============ -->
-  <section id="problem">
-    <h2>Problem Description</h2>
-    <p><b>Context.</b> An air dancer is a fabric tube on a fan that can collapse and spring back up without a programmed motion controller. A plausible explanation is a feedback loop between the tube's shape and the air inside it (Figure 1). Lab experiments on soft tubes under constant airflow demonstrate kink-driven self-oscillation [4]. These experiments however use different materials, geometries, and mounting conditions, so they primarily inform our proposed feedback mechanism where we intend to reproduce similar results.</p>
+  <section id="approach">
+    <h2>Technical Approach</h2>
+    <p>An air dancer's cycle (lean, crease, collapse, snap back) is driven by air <i>flowing through</i> the tube, not by
+      a fixed amount of trapped air, so the usual graphics inflatable [1, 2] has nothing to drive it, and full 3D
+      fluid–structure coupling is far too costly and cannot follow folding contact. We take a middle path: a reduced air
+      model that lives inside a cloth contact solver.</p>
+    <div class="callout"><b>Starting point.</b> We built on the public C-IPC code [3], which simulates cloth and thin
+      shells with intersection-free barrier contact and implicit Euler steps, but has no air. None of the course's
+      project code is used. Everything air-related is ours: the network, its coupling into C-IPC's Newton solve, the
+      momentum and outside-air loads, the tube and arm geometry, and the validation harnesses.</div>
 
-    <figure>
-      <svg viewBox="0 0 820 190" role="img" aria-label="Hypothesized loop: tube kinks, flow is restricted, top loses support while pressure builds below, and the tube may reopen.">
-        <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7b8394"/></marker></defs>
-        <g font-size="13.5" fill="#1c2230" text-anchor="middle">
-          <rect x="10" y="30" width="180" height="70" rx="10" fill="#fdeee8" stroke="#bd4817" stroke-width="2"/>
-          <text x="100" y="60" font-weight="700">Tube kinks</text><text x="100" y="79" font-weight="700">cross-section narrows</text>
-          <rect x="220" y="30" width="180" height="70" rx="10" fill="#fff" stroke="#7b8394"/>
-          <text x="310" y="60" font-weight="700">Resistance rises</text><text x="310" y="79" font-weight="700">flow is restricted</text>
-          <rect x="430" y="30" width="180" height="70" rx="10" fill="#fff" stroke="#7b8394"/>
-          <text x="520" y="60" font-weight="700">Top deflates</text><text x="520" y="79" font-weight="700">pressure builds below</text>
-          <rect x="640" y="30" width="170" height="70" rx="10" fill="#fff" stroke="#7b8394"/>
-          <text x="725" y="60" font-weight="700">Kink straightens</text><text x="725" y="79" font-weight="700">tube springs up</text>
-        </g>
-        <g stroke="#7b8394" stroke-width="1.5" fill="none">
-          <path d="M192 65 H216" marker-end="url(#a)"/><path d="M402 65 H426" marker-end="url(#a)"/><path d="M612 65 H636" marker-end="url(#a)"/>
-          <path d="M725 102 V140 H100 V104" marker-end="url(#a)" stroke="#bd4817" stroke-dasharray="5 4"/>
-        </g>
-        <text x="412" y="164" text-anchor="middle" font-size="12.5" fill="#bd4817" font-weight="600">repeats under a steady fan (the hypothesis we test)</text>
-      </svg>
-      <figcaption><b>Figure 1.</b> The hypothesized mechanism we will test.</figcaption>
+    <h3>Air as a chain of bands</h3>
+    <div class="duo">
+      <figure class="media">
+        <div class="frame">
+          <video autoplay muted loop playsinline preload="metadata" poster="media/cutaway.jpg"><source src="media/cutaway.mp4" type="video/mp4"></video>
+          <span class="chip l">cut-away: air bands</span>
+        </div>
+        <figcaption>The tube's air drawn as slices through the bands, coloured by pressure, as the dancer folds.</figcaption>
+      </figure>
+      <div>
+        <p>Air lives in 80 bands tied to rings of the fabric. Each band has a gas mass and the volume its rings enclose;
+          neighbouring bands trade air through throats whose areas are measured from the deformed fabric at its narrowest
+          section, so <b>a crease pinches the airway where it forms</b>. A fan curve feeds the base and orifice outlets
+          vent the head and arms:</p>
+        <div class="eq">\[ Q_{\mathrm{fan}}(p) = Q_{\max}\sqrt{1 - p/p_{\max}}, \quad \dot m_{\mathrm{out}} = C_d A \sqrt{2\rho p}. \]</div>
+      </div>
+    </div>
+
+    <h3>Coupling inside the contact solve</h3>
+    <p>Each band enters C-IPC's Newton solve as an isothermal gas energy on its exact closed volume. Because air also flows
+      between bands during the step, we linearize one backward-Euler air step,
+      \(\mathbf p(\delta \mathbf V) = \mathbf g + S\,\delta \mathbf V\), and add \(-\mathrm{sym}(S)\) to the Hessian with a
+      low-rank (Woodbury) update of the sparse factorization. The off-diagonal entries of \(S\) are the point: when a
+      crease narrows a throat, the bands behind it feel the pressure rise <i>during</i> the solve, not a step later.
+      Sealed-chamber IPC pneumatics [4] is the special case with \(S\) diagonal. Steps whose air and cloth pressures
+      disagree by more than 250 Pa are redone as two half steps.</p>
+    <figure class="plain">
+      <a href="figures/method_overview.png" style="border:0"><img src="figures/method_overview.png" alt="Method overview: the air network, and the four stages of one time step."></a>
+      <figcaption><b>Method overview.</b> (a) Bands joined by throats; a crease narrows a throat. (b) One time step: shaded
+        stages are solved inside the step, white ones are lagged or checked between steps.</figcaption>
     </figure>
 
-    <p><b>Why it matters.</b> Simple cloth inflation models use a single pressure for the whole object [5], and wind models push on the outside. Neither captures air flowing <em>through</em> a deformable tube, which also matters for windsocks, hoses, and inflatables. A Spring 2022 CS184 team attempted a tube man and switched to a windsock instead [6].</p>
-
-    <p><b>Why it's challenging.</b> HW4 only builds flat sheets, so we need a wrap-around seam while keeping the top open. Air pressure must respond to flow and the cloth's changing volume, and the fan can't supply unlimited pressure. Collapse involves tight folds where fabric can pass through itself [3], and stiff pressure forces can make the simulation unstable.</p>
-
-    <p><b>General approach.</b> We split the tube into a chain of air sections. Each step, we estimate the passage cross-section between sections and use it to set how easily air flows through. Each section will track air mass and changing volume using a simple pressure–volume approximation. Flow between sections will conserve air mass, with a bounded fan pressure–flow relationship at the base and an open outlet to ambient air. Pressure differences across the fabric will act alongside gravity, inertia, and cloth forces, allowing us to test whether pressurization supports reopening after a fold.</p>
-    <p>We will compare this with one uniform internal pressure computed from total air mass and tube volume, and with section pressures whose flow resistance is fixed at its undeformed value. Both controls will retain the same fan and outlet models.</p>
+    <h3>Flow momentum, and the energy it must not create</h3>
+    <p>Pressure alone misses the force of turning the flow around a bend, which drives fire-hose flutter. Each band gets a
+      turning load and a Coriolis load, \(\mathbf F^{\mathrm{cor}}_k = -2\dot m_k L_k \dot{\mathbf a}_k\). A per-step energy
+      ledger caught three ways a direct implementation adds energy the blower never supplied: turning the flow at jet speed
+      through a pinched throat (double-counts momentum), not charging fabric work to the blower, and restarting the
+      outside air's added mass every step. Fixing all three cut peak kinetic energy in a test from 3.61 J to 1.69 J.
+      Outside air also adds mass and drag to the walls, and wall shear applies the internal flow's friction.</p>
   </section>
 
-  <!-- ============ GOALS AND DELIVERABLES ============ -->
-  <section id="goals">
-    <h2>Goals and Deliverables</h2>
-    <p>Our goal is a cloth tube that collapses and re-inflates repeatedly under a steady fan setting, and evidence of how shape-dependent airflow affects that motion. If the tube doesn't dance, a well-measured negative result will establish the limitations of this implementation under the tested settings.</p>
+  <section id="results">
+    <h2>Results</h2>
 
-    <h3>What we will create</h3>
-    <ul>
-      <li><b>Interactive demo:</b> the simulator running live, with sliders for fan setting and fabric stiffness, and a toggle between our model and the simpler ones so viewers can compare how the motion changes.</li>
-      <li><b>Images and video:</b> side-by-side clips of each model under matched settings. If sustained cycles occur, we will include a filmstrip of one collapse-and-recover cycle (Figure 2).</li>
-    </ul>
+    <h3>Same rhythm as a real dancer</h3>
+    <figure class="media">
+      <div class="frame">
+        <video autoplay muted loop playsinline preload="metadata" poster="media/real_vs_sim.jpg"><source src="media/real_vs_sim.mp4" type="video/mp4"></video>
+        <span class="chip l">real · 5.5 ft</span><span class="chip r hot">simulated</span>
+      </div>
+      <figcaption><b>Real vs. simulated.</b> A commercial 5.5 ft dancer (left) beside our model scaled to it (right). The
+        clip is one realisation of a chaotic motion, so we compare rhythm, not individual folds.</figcaption>
+    </figure>
+    <p>We segmented every frame of a 19.9 s clip of a 5.5 ft dancer and scaled the model to it (same proportions; blower
+      curve estimated by Froude scaling of the 10 ft unit). The model folds with the clip's character, repeated folds with
+      short upright spells, and lands within about 30 % of its fold interval and recovery time, though it folds deeper.
+      Halving the time step leaves the cadence unchanged. After each fold the crease climbs the torso at 1.6–2.0 m/s; a
+      much smaller film tube in the lab measured 1.5 m/s [5].</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th></th><th>Fold interval</th><th>Back to upright</th><th>Lowest top (of upright)</th></tr></thead>
+        <tbody>
+          <tr class="real"><td>Real dancer (one clip)</td><td>2.54 s</td><td>0.53 s</td><td>0.65</td></tr>
+          <tr><td>Model, 85 Pa</td><td>2.1–2.3 s</td><td>0.50–0.55 s</td><td>0.45–0.47</td></tr>
+          <tr><td>Model, 115 Pa</td><td>1.8 s</td><td>0.40–0.50 s</td><td>0.56–0.58</td></tr>
+        </tbody>
+      </table>
+    </div>
 
-    <figure>
-      <svg viewBox="0 0 820 190" role="img" aria-label="Desired cycle: upright, kinking, top collapsed, re-inflating, upright. Illustration, not simulation output or a promised result.">
-        <g fill="none" stroke-linecap="round">
-          <!-- frame boxes -->
-          <g stroke="#e6e2da"><rect x="10" y="10" width="150" height="150" rx="8"/><rect x="172" y="10" width="150" height="150" rx="8"/><rect x="334" y="10" width="150" height="150" rx="8"/><rect x="496" y="10" width="150" height="150" rx="8"/><rect x="658" y="10" width="150" height="150" rx="8"/></g>
-          <g fill="#2b3245" stroke="none"><rect x="70" y="140" width="30" height="12" rx="3"/><rect x="232" y="140" width="30" height="12" rx="3"/><rect x="394" y="140" width="30" height="12" rx="3"/><rect x="556" y="140" width="30" height="12" rx="3"/><rect x="718" y="140" width="30" height="12" rx="3"/></g>
-          <g stroke="#e4572e" stroke-width="12">
-            <path d="M85 140 C84 100, 86 60, 88 26"/>
-            <path d="M247 140 C246 110, 248 90, 252 72 C276 56, 290 52, 298 40"/>
-            <path d="M409 140 C408 115, 410 98, 420 88 C440 80, 452 96, 460 120"/>
-            <path d="M571 140 C570 112, 572 86, 580 66 C586 52, 596 46, 604 44"/>
-            <path d="M733 140 C734 100, 732 60, 730 26"/>
-          </g>
-        </g>
-        <g font-size="12.5" fill="#4a5263" text-anchor="middle">
-          <text x="85" y="180">1 · upright</text><text x="247" y="180">2 · kink forms</text><text x="409" y="180">3 · top collapses</text><text x="571" y="180">4 · re-inflating</text><text x="733" y="180">5 · upright again</text>
-        </g>
-      </svg>
-      <figcaption><b>Figure 2.</b> Illustration of the desired cycle.</figcaption>
+    <h3>Inside a fold</h3>
+    <figure class="media">
+      <div class="frame">
+        <video autoplay muted loop playsinline preload="metadata" poster="media/pressure_panel.jpg"><source src="media/pressure_panel.mp4" type="video/mp4"></video>
+      </div>
+      <figcaption><b>Air pressure during two folds</b> (half speed). Fabric colour is band pressure, dark high and pale low.
+        The panel plots every band's pressure over time (top) and the current profile up the torso (bottom): pressure builds
+        beneath the kink and drops above it.</figcaption>
     </figure>
 
-    <h3>Questions we plan to answer</h3>
-    <ol class="questions">
-      <li>Can shape-dependent airflow coupled to cloth dynamics produce repeated collapse and recovery under a steady fan setting?</li>
-      <li>How does the motion change with simpler models (uniform pressure, or resistance fixed at its undeformed value)?</li>
-      <li>How does the motion change with fan setting and fabric stiffness?</li>
-    </ol>
+    <h3>The in-step air response is what lets it fold</h3>
+    <figure class="media">
+      <div class="frame">
+        <video autoplay muted loop playsinline preload="metadata" poster="media/sealed_vs_full.jpg"><source src="media/sealed_vs_full.mp4" type="video/mp4"></video>
+        <span class="chip l hot">full network</span><span class="chip r">sealed bands</span>
+      </div>
+      <figcaption><b>Single-factor ablation.</b> The same 5.5 ft dancer, same blower noise, half time step. Left: air flows
+        between bands within the step. Right: bands sealed during the step (everything else identical). The sealed dancer
+        never folds.</figcaption>
+    </figure>
+    <p>A crease has to push air out of the bands it collapses. The network lets that air go within the step; sealed bands
+      resist at nearly atmospheric stiffness, so no crease forms, on the 5.5 ft dancer and on the 10 ft one. Turning off
+      step control, by contrast, changes nothing. Across 27 runs of a 10 ft dancer, blower pressure, base stiffness and
+      head vent decide whether it keeps folding or stands; at half step the head-vent boundary lies between 60 and 62 %.</p>
 
-    <h3>How we will measure it</h3>
-    <ul>
-      <li><b>Sustained motion:</b> number of collapse cycles and whether their size holds steady or dies out after startup. We will choose an observation duration and classification criteria before the main comparisons.</li>
-      <li><b>Mechanism:</b> pressure, flow, and passage area over time alongside motion, to check whether restriction, loss of support, and recovery occur in the hypothesized sequence.</li>
-      <li><b>Behavior map:</b> a grid of fan setting × stiffness runs, labeled steady, dying out, repeating, or irregular, with invalid or numerically unstable runs flagged separately.</li>
-      <li><b>Reliability:</b> sensitivity to a smaller time step and separate refinement of the cloth mesh and air-section resolution while preserving physical parameters.</li>
-      <li><b>Performance:</b> frame rate and simulated time per wall-clock second vs. mesh resolution; we're aiming for real-time advancement at around 30 fps at a modest resolution, not claiming an achieved benchmark.</li>
-    </ul>
+    <h3>Flapping-tube experiment: the sequence matches, the onset does not</h3>
+    <p>Cros et al. [6] blew air through 0.95 m film tubes and measured when they start to flap (32.8 m/s for the 2.9 cm
+      tube). Our model reproduces <i>how</i> they start, a smooth growing swing that then kinks, and its swing frequency is
+      of the order reported for these tubes [7], but it goes unstable near 11.5 m/s, 0.35× the measured speed. The low
+      onset holds under mesh refinement and at half the time step, so it is a modelling gap, not a numerical one. Beam
+      theory [8] predicts no upright tube at all here, so the real tubes are stiffer than theory suggests, plausibly
+      stabilized by their internal pressure [7, 9].</p>
+    <figure class="plain narrow">
+      <a href="figures/cros_growth.png" style="border:0"><img src="figures/cros_growth.png" alt="Growth rate of the tip oscillation against air speed, and tip offset traces."></a>
+      <figcaption><b>Cros 2.9 cm tube.</b> (a) Growth rate against held air speed at the default (filled) and half (open)
+        step, with the model onset, the gravity-free beam-theory boundary and the measured onset. (b) Tip offset at 14 and
+        18 m/s.</figcaption>
+    </figure>
 
-    <p><b>Why we think we can do it.</b> The cloth, integration, and collision code come from HW4. The new pieces (a tube mesh, a small air model, and pressure forces) can each be tested on their own, and the air model can be checked on a rigid tube before it touches cloth. Stable coupling and sustained oscillation remain core risks.</p>
-    <p><b>Fair comparisons.</b> We will use the same cloth parameters, fan relationship, outlet, initial conditions, and numerical settings across models. Only the pressure-distribution or resistance assumption will change.</p>
+    <h3 class="noprint">Getting there</h3>
+    <figure class="media noprint">
+      <div class="frame">
+        <video controls muted loop playsinline preload="metadata" poster="media/progression.jpg"><source src="media/progression.mp4" type="video/mp4"></video>
+      </div>
+      <figcaption><b>Three weeks in 40 seconds</b> (Nov 14 – Dec 4): from bare cloth with no air, through sealed throats,
+        fire-hose flutter and endless swaying, to the fold-and-snap of the final model.</figcaption>
+    </figure>
+  </section>
 
+  <section id="discussion">
+    <h2>Limitations and Lessons</h2>
     <div class="cols">
-      <div class="box plan">
-        <h3>1 · Plan to deliver</h3>
+      <div class="box lim">
+        <h3>Limitations</h3>
         <ul>
-          <li>Tube mesh built on HW4 with a wrap-around seam, pinned base, and open top, tested for stable inflation under a fan.</li>
-          <li>Air model with pressure varying along the tube and shape-dependent flow.</li>
-          <li>The two simpler comparison models, switchable in the GUI.</li>
-          <li>Measurements of sustained motion, a behavior map, and reliability checks.</li>
-          <li>Interactive demo, comparison video, and final paper.</li>
+          <li><b>Time step.</b> The momentum loads are explicit and feed energy in proportion to the step; every reported
+            result was checked at half step, where half and quarter step agree.</li>
+          <li><b>Coupling.</b> Throat areas lag a step and deep folds leak, so a fold rarely exits cleanly through the head.</li>
+          <li><b>Onset gap.</b> The flapping tube goes unstable at 0.35× the measured speed.</li>
+          <li><b>Data.</b> One real clip, an estimated blower curve, and 4–5 h per 12 s run, hence few seeds.</li>
         </ul>
       </div>
-      <div class="box hope">
-        <h3>2 · Hope to deliver</h3>
+      <div class="box les">
+        <h3>Lessons</h3>
         <ul>
-          <li>Arms branching off the main tube.</li>
-          <li>Fabric shading (sheen, light through the fabric).</li>
-          <li>Qualitative comparison with real air-dancer footage and mechanism comparison with published lab data [7], accounting for different materials and boundary conditions.</li>
-          <li>Varying the fan over time so the dancer moves to music.</li>
+          <li>A per-step energy ledger is the fastest bug finder for coupled forces.</li>
+          <li>Measure the real thing early: the video showed our target was the folding we had been suppressing.</li>
+          <li>Convergence needs a time-step study, not only a mesh study.</li>
+          <li>Change one factor at a time: our first comparison changed three, and its result was step error.</li>
+          <li>A 3D gas mesh inverted as soon as the tube folded; a chain of bands that can pinch was enough.</li>
         </ul>
       </div>
     </div>
+    <p class="small muted" style="margin-top:12px">The full method, verification, tables and limitations are in the
+      <a href="https://jamesonhearn.github.io/cal-air-dancer/final.pdf">paper (PDF)</a>.</p>
   </section>
 
-  <!-- ============ SCHEDULE ============ -->
-  <section id="schedule">
-    <h2>Schedule</h2>
-    <div class="weeks">
-      <div class="week">
-        <header><h3>Week 1</h3><span class="dates">Nov 10 – Nov 16</span></header>
-        <ul>
-          <li>Finish HW4 core as our base.</li>
-          <li>Build the tube mesh with a wrap-around seam, pinned base, and open top.</li>
-          <li>Write and test the air model on a rigid tube.</li>
-        </ul>
-        <span class="due soft">Proposal due Nov 12</span>
-      </div>
-      <div class="week">
-        <header><h3>Week 2</h3><span class="dates">Nov 17 – Nov 22</span></header>
-        <ul>
-          <li>Connect air pressure to the cloth; get a stable inflated tube.</li>
-          <li>Add shape-dependent flow; aim for a first collapse.</li>
-          <li>Milestone page, video, and slides.</li>
-        </ul>
-        <span class="due">Milestone due Nov 22</span>
-      </div>
-      <div class="week">
-        <header><h3>Week 3</h3><span class="dates">Nov 23 – Nov 29</span></header>
-        <ul>
-          <li>Tune for repeated cycles; improve self-collision in folds.</li>
-          <li>Add the two comparison models.</li>
-          <li>Set up batch runs for measurements.</li>
-        </ul>
-        <span class="due soft">HW4 due Nov 27</span>
-      </div>
-      <div class="week">
-        <header><h3>Week 4</h3><span class="dates">Nov 30 – Dec 6</span></header>
-        <ul>
-          <li>Run comparisons, behavior map, and reliability checks.</li>
-          <li>Polish the demo; record final clips.</li>
-          <li>Write the paper; make the final video and webpage.</li>
-        </ul>
-        <span class="due">Final report + video due Dec 6</span>
-      </div>
+  <section id="team">
+    <h2>Contributions</h2>
+    <!-- TODO: fill in Arian's and Weishu's contributions; confirm Jameson's and Gregoire's -->
+    <div class="team">
+      <div class="member"><b>Jameson Hearn</b>Boundary geometry, C-IPC connection (bindings, pressure adapter, <code>tube.py</code>), air-chain runs and experiments.</div>
+      <div class="member"><b>Arian Namazi</b><span class="muted">To be added.</span></div>
+      <div class="member"><b>Gregoire Marie Emile Georges Serres</b>Tube volume and pressure forces, geometry test.</div>
+      <div class="member"><b>Weishu Zhang</b><span class="muted">To be added.</span></div>
     </div>
   </section>
 
-  <!-- ============ RESOURCES ============ -->
-  <section id="resources">
-    <h2>Resources</h2>
-    <p><b>Starting code.</b> The CS184 HW4 cloth simulator [2] (C++, OpenGL), with our implementation being completed as the starting point: mass-spring cloth, Verlet integration, collisions, and shaders.</p>
-    <p><b>Platform.</b> Our laptops/PCs, simulating on the CPU. <b>Software:</b> Git/GitHub, Overleaf (ACM SIGGRAPH template), Python for plots.</p>
-    <p><b>References.</b></p>
+  <section id="refs">
+    <h2>References</h2>
     <ol class="refs">
-      <li><a href="https://cs184.eecs.berkeley.edu/fa26/project/">CS 184/284A Final project requirements</a>.</li>
-      <li><a href="https://cs184.eecs.berkeley.edu/fa26/hw/hw4/">CS 184/284A HW4: Cloth Simulation</a>.</li>
-      <li>Bridson, R., Fedkiw, R. &amp; Anderson, J. 2002. <a href="https://graphics.stanford.edu/papers/cloth-sig02/">Robust Treatment of Collisions, Contact and Friction for Cloth Animation</a>. <em>ACM TOG</em> 21(3).</li>
-      <li>Comoretto, A., Schomaker, H. A. H. &amp; Overvelde, J. T. B. 2025. <a href="https://arxiv.org/abs/2409.07011v2">Physical synchronization of soft self-oscillating limbs for fast and autonomous locomotion</a>. <em>Science</em> 388, 610–615.</li>
-      <li>Matyka, M. &amp; Ollila, M. 2003. <a href="https://arxiv.org/abs/physics/0407003">A Pressure Model for Soft Body Simulation</a>. SIGRAD.</li>
-      <li><a href="https://somaniarushi.github.io/184-final/website">CS184 Spring 2022 final project (tube man attempt → windsock)</a>.</li>
-      <li>Comoretto et al. 2025. <a href="https://zenodo.org/records/14055942">Replication package (data and code)</a>. Zenodo.</li>
+      <li>Maciej Matyka and Mark Ollila. 2003. Pressure Model of Soft Body Simulation. In <i>SIGRAD</i>.</li>
+      <li>Mélina Skouras, Bernhard Thomaszewski, Peter Kaufmann, Akash Garg, Bernd Bickel, Eitan Grinspun, and Markus Gross. 2014. Designing Inflatable Structures. <i>ACM Trans. Graph.</i> 33, 4. <a href="https://doi.org/10.1145/2601097.2601166">doi:10.1145/2601097.2601166</a></li>
+      <li>Minchen Li, Danny M. Kaufman, and Chenfanfu Jiang. 2021. Codimensional Incremental Potential Contact. <i>ACM Trans. Graph.</i> 40, 4. <a href="https://doi.org/10.1145/3450626.3459767">doi:10.1145/3450626.3459767</a></li>
+      <li>Arvi Gjoka, Espen Knoop, Moritz Bächer, Denis Zorin, and Daniele Panozzo. 2024. Soft Pneumatic Actuator Design using Differentiable Simulation. In <i>SIGGRAPH Conference Papers</i>. <a href="https://doi.org/10.1145/3641519.3657467">doi:10.1145/3641519.3657467</a></li>
+      <li>F. Castillo Flores and A. Cros. 2009. Transition to Chaos of a Vertical Collapsible Tube Conveying Air Flow. <i>J. Phys.: Conf. Ser.</i> 166, 012017. <a href="https://doi.org/10.1088/1742-6596/166/1/012017">doi:10.1088/1742-6596/166/1/012017</a></li>
+      <li>Anne Cros, Jesse Alexander Rodríguez Romero, and Fernando Castillo Flores. 2011. Sky Dancer: A Complex Fluid-Structure Interaction. In <i>Experimental and Theoretical Advances in Fluid Dynamics</i>. Springer, 15–24. <a href="https://doi.org/10.1007/978-3-642-17958-7_2">doi:10.1007/978-3-642-17958-7_2</a></li>
+      <li>Héctor Manuel De La Rosa Zambrano and Anne Cros. 2013. Oscillation Characteristics of a Vertical Soft Pipe Conveying Air Flow. In <i>Fluid Dynamics in Physics, Engineering and Environmental Applications</i>. Springer, 501–506. <a href="https://doi.org/10.1007/978-3-642-27723-8_47">doi:10.1007/978-3-642-27723-8_47</a></li>
+      <li>Michael P. Païdoussis. 1970. Dynamics of Tubular Cantilevers Conveying Fluid. <i>J. Mech. Eng. Sci.</i> 12, 2. <a href="https://doi.org/10.1243/JMES_JOUR_1970_012_017_02">doi:10.1243/JMES_JOUR_1970_012_017_02</a></li>
+      <li>O. D. Donato Angulo, C. Eloy, and A. Cros. 2022. Divergence Instability in an Air-Conveying Soft Tube: Analysis of Static Zig-Zag Shapes. <i>J. Fluids Struct.</i> 115, 103765. <a href="https://doi.org/10.1016/j.jfluidstructs.2022.103765">doi:10.1016/j.jfluidstructs.2022.103765</a></li>
     </ol>
   </section>
 </main>
 
-<footer>Air Dancer · CS 184/284A Fall 2026 · Jameson Hearn · Arian Namazi · Gregoire Marie Emile Georges Serres · Weishu Zhang </footer>
+<footer>Air Dancer · CS 184/284A Fall 2026 · UC Berkeley · <a href="https://jamesonhearn.github.io/cal-air-dancer/final.pdf">Paper</a> · <a href="https://jamesonhearn.github.io/cal-air-dancer/milestone">Milestone</a> · <a href="https://jamesonhearn.github.io/cal-air-dancer/proposal">Proposal</a></footer>
+
+<script>
+  // Play clips only while they are on screen, to save bandwidth and CPU.
+  (function () {
+    var vids = document.querySelectorAll('main video[autoplay]');
+    if (!('IntersectionObserver' in window)) return;
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (e.isIntersecting) { var p = e.target.play(); if (p && p.catch) p.catch(function () {}); }
+        else e.target.pause();
+      });
+    }, { threshold: 0.25 });
+    vids.forEach(function (v) { io.observe(v); });
+  })();
+</script>
 </body>
 </html>
